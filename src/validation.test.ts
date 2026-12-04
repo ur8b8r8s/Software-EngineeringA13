@@ -70,7 +70,14 @@ describe("checkAvailability", () => {
 
   it("T09 rejects a booking of 121 minutes", () => {
     const result = checkAvailability(600, 721, NOW, makeRoom(), []);
-    expect(result).toMatchObject({ status: "unavailable", reason: "Booking exceeds 120-minute limit" });
+    expect(result.status).toBe("unavailable");
+    expect(result.status === "unavailable" && result.reasonCode).toBe("MAX_DURATION");
+    expect(result.status === "unavailable" && result.detail).toBe("Booking duration cannot exceed 120 minutes.");
+  });
+
+  it("T09a rejects a zero-minute booking request", () => {
+    const result = checkAvailability(600, 600, NOW, makeRoom(), []);
+    expect(result.status).toBe("unavailable");
   });
 
   // AC3: blocked room
@@ -158,12 +165,13 @@ type RegressionCase = {
   room?: Partial<Room>;
   expectedStatus: "available" | "unavailable";
   expectedReason?: string;
+  expectedReasonCode?: string;
 };
 
 const regressionCases: RegressionCase[] = [
   { ac: "AC1", name: "rejects a start time in the past", start: 480, end: 540, expectedStatus: "unavailable", expectedReason: "Selected start time is in the past" },
   { ac: "AC1", name: "rejects a reversed interval", start: 660, end: 600, expectedStatus: "unavailable", expectedReason: "Start time must be before end time" },
-  { ac: "AC2", name: "rejects a 121-minute booking", start: 600, end: 721, expectedStatus: "unavailable", expectedReason: "Booking exceeds 120-minute limit" },
+  { ac: "AC2", name: "rejects a 121-minute booking", start: 600, end: 721, expectedStatus: "unavailable", expectedReason: "Booking exceeds 120-minute limit", expectedReasonCode: "MAX_DURATION" },
   { ac: "AC3", name: "rejects a blocked room", start: 600, end: 660, room: { blocked: true }, expectedStatus: "unavailable", expectedReason: "Room is blocked and unavailable" },
   { ac: "AC4", name: "rejects an overlap with an existing booking", start: 630, end: 690, expectedStatus: "unavailable", expectedReason: "Time slot overlaps with an existing booking" },
   { ac: "AC4", name: "accepts a booking touching the end of an existing booking", start: 660, end: 720, expectedStatus: "available" },
@@ -171,7 +179,7 @@ const regressionCases: RegressionCase[] = [
 ];
 
 describe("AC regression cases", () => {
-  it.each(regressionCases)("$ac: $name", ({ start, end, room, expectedStatus, expectedReason }) => {
+  it.each(regressionCases)("$ac: $name", ({ start, end, room, expectedStatus, expectedReason, expectedReasonCode }) => {
     const roomFixture = makeRoom(room);
     const bookings = [makeBooking(), makeBooking({ id: "booking-2", start: 780, end: 840 })];
     const roomBefore = structuredClone(roomFixture);
@@ -181,6 +189,7 @@ describe("AC regression cases", () => {
 
     expect(result.status).toBe(expectedStatus);
     if (expectedReason) expect(result).toMatchObject({ reason: expectedReason });
+    if (expectedReasonCode) expect(result.status === "unavailable" && result.reasonCode).toBe(expectedReasonCode);
     expect(roomFixture).toEqual(roomBefore);
     expect(bookings).toEqual(bookingsBefore);
   });

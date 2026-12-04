@@ -61,7 +61,7 @@ export function checkAvailability(
     return {
       status: "unavailable",
       reason: `Booking exceeds ${MAX_DURATION_MINUTES}-minute limit`,
-      detail: `Maximum booking duration is ${MAX_DURATION_MINUTES} minutes. Your selection is ${end - start} minutes.`,
+      detail: `Booking duration cannot exceed ${MAX_DURATION_MINUTES} minutes.`,
       reasonCode: "MAX_DURATION",
     };
   }
